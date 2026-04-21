@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noteg"
+version = "0.1.0"
+description = "PPTXから穴埋めプリントを生成するツール (IR中心の再設計版)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "kazuya", email = "kazuya1172002@gmail.com" },
+]
+dependencies = [
+    "python-pptx>=0.6.21",
+    "pydantic>=2.5",
+    "Jinja2>=3.1",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+pdf = ["playwright>=1.40"]
+watch = ["watchdog>=3.0"]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+noteg = "noteg.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+noteg = ["templates/*.j2", "templates/*.css", "templates/*.js"]

@@ -1,0 +1,14 @@
+# noteg_config.toml — `noteg build` の既定値
+# このファイルを `noteg_config.toml` にリネームすると自動で読み込まれる。
+# 明示的に別ファイルを指定する場合: `noteg build <json> --config my.toml`
+# CLI フラグで上書き可能 (CLI > config > 既定値)。
+
+preset = "b5-2col"          # b5-2col | a4-2col | b5-1col | a4-landscape
+answer_style = "red"         # red | underline | small
+blank_rate = 1.0             # 1.0=全穴埋め、0.5=半分を復元
+memo_lines = 5
+answer_key = false
+pdf = false                  # HTML 出力時に同時に PDF も出す
+# blank_seed = 42
+# left = "1,2,3"
+# right = "4,5,6"

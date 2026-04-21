@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# venv
+.venv/
+venv/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# noteg 生成物
+examples/out/
+*.json
+*.html
+!noteg_config.example.toml
+noteg_config.toml
+.noteg_config.toml
+
+# Playwright
+.playwright/
+
+# テスト / ログ
+.pytest_cache/
+*.log

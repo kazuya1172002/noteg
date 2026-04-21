@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>{{ doc.meta.title }}</title>
+<style>
+{{ css | safe }}
+</style>
+</head>
+{%- macro run_html(run) -%}
+  {%- set cls = [] -%}
+  {%- if run.style.is_blank -%}{%- set _ = cls.append('blank') -%}{%- endif -%}
+  {%- if run.style.is_answer -%}{%- set _ = cls.append('answer') -%}{%- endif -%}
+  {%- if run.style.bold -%}{%- set _ = cls.append('b') -%}{%- endif -%}
+  {%- if run.style.italic -%}{%- set _ = cls.append('i') -%}{%- endif -%}
+  {%- if run.style.underline -%}{%- set _ = cls.append('u') -%}{%- endif -%}
+  {%- if run.style.strike -%}{%- set _ = cls.append('s') -%}{%- endif -%}
+  {%- set style_parts = [] -%}
+  {%- if run.style.color and not run.style.is_blank -%}{%- set _ = style_parts.append('color:' ~ run.style.color) -%}{%- endif -%}
+  {%- if cls or style_parts or run.style.answer -%}
+  <span{% if cls %} class="{{ cls|join(' ') }}"{% endif %}{% if style_parts %} style="{{ style_parts|join(';') }}"{% endif %}{% if run.style.answer %} data-answer="{{ run.style.answer }}"{% endif %}>{{ run.text }}</span>
+  {%- else -%}
+  {{ run.text }}
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro render_text_block(blk) -%}
+  {%- set has_text = blk.runs | selectattr('text') | list | length > 0 -%}
+  {%- if has_text -%}
+  {%- set line_cls = 'line-heading' if blk.cls == 'heading' else ('line-sub' if blk.cls == 'sub' else 'line') -%}
+  <div class="{{ line_cls }}" style="text-align: {{ blk.align }};">
+    {%- for run in blk.runs -%}{{ run_html(run) }}{%- endfor -%}
+  </div>
+  {%- else -%}
+  <div class="line-empty"></div>
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro render_block(blk) -%}
+  {%- if blk.kind == 'text' -%}{{ render_text_block(blk) }}
+  {%- elif blk.kind == 'image' -%}
+  <div class="img-container" style="{% if blk.width_mm %}width:{{ blk.width_mm }}mm;{% endif %}{% if blk.height_mm %}height:{{ blk.height_mm }}mm;{% endif %}">
+    <img src="{{ blk.src }}" alt="{{ blk.alt }}">
+  </div>
+  {%- elif blk.kind == 'table' -%}
+  <table class="pptx-table">
+    {% for row in blk.rows %}
+    <tr>
+      {% for cell in row %}
+        {%- set tag = 'th' if (blk.has_header and loop.changed) else 'td' -%}
+        <{{ tag }}>{% for run in cell.runs %}{{ run_html(run) }}{% endfor %}</{{ tag }}>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro render_slide(slide) -%}
+  <div class="slide-block" data-slide-num="{{ slide.source_slide_num or slide.index + 1 }}">
+    <div class="drag-handle" contenteditable="false">⋮⋮</div>
+    <div class="slide-header" contenteditable="false">
+      <span class="slide-label">スライド {{ slide.source_slide_num or slide.index + 1 }}</span>
+      <button type="button" class="slide-move-btn slide-hide-btn" onclick="toggleSlideHidden(this)">👁 非表示</button>
+    </div>
+    {% for col in slide.columns %}
+      {% for blk in col.blocks %}{{ render_block(blk) }}{% endfor %}
+    {% endfor %}
+  </div>
+{%- endmacro -%}
+<body>
+<div class="toolbar">
+  <div class="toolbar-mode" role="group" aria-label="表示モード">
+    <button class="mode-btn active" data-mode="edit" onclick="setViewMode('edit')" title="編集モード">✏️ 編集</button>
+    <button class="mode-btn" data-mode="preview" onclick="setViewMode('preview')" title="編集UIを隠してプレビュー">👓 プレビュー</button>
+    <button class="mode-btn" data-mode="print" onclick="setViewMode('print')" title="印刷プレビュー（ページ境界表示）">🖨️ 印刷</button>
+  </div>
+  <span class="toolbar-sep"></span>
+  <div class="toolbar-group" data-group="text" aria-label="文字装飾">
+    <select id="fontSelect" onchange="applyFont(this.value)" title="選択テキストのフォントを変更">
+      <option value="">フォント</option>
+      <option value="'UD デジタル 教科書体 NK-R', sans-serif">UD教科書体</option>
+      <option value="'メイリオ', 'Meiryo', sans-serif">メイリオ</option>
+      <option value="'ＭＳ ゴシック', 'MS Gothic', monospace">MSゴシック</option>
+      <option value="'ＭＳ 明朝', 'MS Mincho', serif">MS明朝</option>
+      <option value="'游ゴシック', 'Yu Gothic', sans-serif">游ゴシック</option>
+      <option value="'游明朝', 'Yu Mincho', serif">游明朝</option>
+      <option value="'BIZ UDPゴシック', sans-serif">BIZ UDPゴシック</option>
+      <option value="'BIZ UDP明朝', serif">BIZ UDP明朝</option>
+    </select>
+    <select id="fontSizeSelect" onchange="applyFontSize(this.value)" title="選択テキストのサイズを変更">
+      <option value="">サイズ</option>
+      <option value="8pt">8pt</option>
+      <option value="9pt">9pt</option>
+      <option value="10pt">10pt</option>
+      <option value="11pt">11pt</option>
+      <option value="12pt">12pt</option>
+      <option value="14pt">14pt</option>
+      <option value="16pt">16pt</option>
+      <option value="18pt">18pt</option>
+      <option value="20pt">20pt</option>
+      <option value="24pt">24pt</option>
+    </select>
+    <button onclick="toggleFormat('bold')" title="太字 (Ctrl+B)"><b>B</b></button>
+    <button onclick="toggleFormat('italic')" title="斜体 (Ctrl+I)"><i>I</i></button>
+    <button onclick="toggleFormat('underline')" title="下線 (Ctrl+U)"><u>U</u></button>
+    <button onclick="toggleFormat('superscript')" title="上付き文字">x<sup>2</sup></button>
+    <button onclick="toggleFormat('subscript')" title="下付き文字">x<sub>2</sub></button>
+    <button onclick="toggleFormat('strikeThrough')" title="取り消し線"><s>S</s></button>
+    <button onclick="insertBlank('square')" title="カーソル位置に□を挿入">□</button>
+    <button onclick="insertBlank('line')" title="カーソル位置に＿を挿入">＿</button>
+  </div>
+  <span class="toolbar-sep"></span>
+  <div class="toolbar-group" data-group="layout" aria-label="レイアウト">
+    <button id="toggleLinesBtn" onclick="toggleLines()" title="罫線を全て一括で表示/非表示">📏 罫線</button>
+    <button id="editModeBtn" onclick="toggleEditMode()" title="個別に罫線を消したり行を追加するモード">✂️ 罫線編集</button>
+    <button id="addDrawAreaBtn" onclick="addDrawArea()" title="描画エリアを末尾に追加">📐 描画</button>
+    <button onclick="addSpacer()" title="余白ゾーンを追加">⬜ 余白</button>
+    <button id="reorderBtn" onclick="toggleReorderPanel()" title="スライドを横並びで並べ替え">🔀 並べ替え</button>
+    <button id="sideBySideBtn" onclick="toggleSideBySide()" title="ページを横並びで一覧表示">📖 横並び</button>
+    <button id="clearPrintRangeBtn" onclick="clearPrintRange()" title="印刷範囲マーカーを全て削除">🧹 範囲解除</button>
+  </div>
+  <span class="toolbar-sep"></span>
+  <div class="toolbar-group" data-group="view" aria-label="表示">
+    <button id="blankNumBtn" onclick="toggleBlankNumbers()" title="穴埋めに①②③の通し番号を付ける">🔢 番号</button>
+    <button id="pageGuideBtn" onclick="togglePageGuides()" title="印刷時のページ境界を表示">📐 ページ境界</button>
+    <button id="toggleSlideUIBtn" onclick="toggleSlideUI()" title="ホバー時のスライドUI表示を切替">🔲 スライドUI</button>
+  </div>
+  <span class="toolbar-sep"></span>
+  <div class="toolbar-group" data-group="output" aria-label="出力">
+    <button id="saveBtn" onclick="downloadCurrentHtml()" title="現在の編集内容をHTMLファイルとして保存 (Ctrl+S)">💾 保存</button>
+    <button onclick="window.print()" title="印刷ダイアログを開く (Ctrl+P)">🖨️ 印刷</button>
+    <span id="pageCountIndicator" title="印刷したときの推定ページ数">📄 計算中…</span>
+    <span id="dirtyIndicator" title="未保存の編集があります">●</span>
+  </div>
+</div>
+<div id="lineActionPanel">
+  <button id="actToggle" title="この行の罫線を消す/出す">線消す</button>
+  <button id="actAdd" title="この行の下に新しい行を追加">＋行追加</button>
+  <button id="actDraw" title="この行の下に描画エリアを追加">📐描画</button>
+  <button id="actSpacer" title="この行の下に余白を追加">⬜余白</button>
+  <button id="actPrintStart" title="この行を印刷開始位置に設定">▼印刷開始</button>
+  <button id="actPrintEnd" title="この行を印刷終了位置に設定">▲印刷終了</button>
+  <button id="actDel" title="この行を削除">×削除</button>
+</div>
+<div class="reorder-panel" id="reorderPanel">
+  <div class="reorder-panel-title">ドラッグで並べ替え（左から順に配置されます）</div>
+  <div class="reorder-cards" id="reorderCards"></div>
+  <button class="reorder-apply" onclick="applyReorder()">適用</button>
+  <button class="reorder-apply" style="background:#888;" onclick="toggleReorderPanel()">閉じる</button>
+</div>
+<div class="pages-wrapper" data-preset="{{ doc.meta.preset }}" data-answer-style="{{ doc.meta.answer_style }}">
+  <div class="page" contenteditable="true">
+    <h1>{{ doc.meta.title }}</h1>
+    <div class="two-col">
+      <div class="col col-left">
+        {% for slide in left_slides %}{{ render_slide(slide) }}{% if not loop.last %}<div class="slide-gap" contenteditable="false"></div>{% endif %}{% endfor %}
+      </div>
+      <div class="col col-right">
+        {% for slide in right_slides %}{{ render_slide(slide) }}{% if not loop.last %}<div class="slide-gap" contenteditable="false"></div>{% endif %}{% endfor %}
+        {% if doc.meta.memo_lines > 0 %}
+        <div class="memo-area">
+          <div class="memo-title">[ メモ ]</div>
+          <div class="memo-lines">
+            {% for _ in range(doc.meta.memo_lines) %}<div class="line-empty"></div>{% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+{{ js | safe }}
+</script>
+</body>
+</html>
